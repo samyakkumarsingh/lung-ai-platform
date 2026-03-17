@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lung AI Assistant</title>
+    <style>
+        :root {
+            --bg-app: #202123;
+            --bg-sidebar: #171717;
+            --bg-main: #212121;
+            --bg-panel: #2f2f2f;
+            --bg-soft: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.08);
+            --text-primary: #ececec;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent: #10a37f;
+            --accent-soft: rgba(16, 163, 127, 0.15);
+            --warning: rgba(245, 158, 11, 0.15);
+            --danger: rgba(239, 68, 68, 0.15);
+            --shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+            --sidebar-width: 280px;
+            --chat-width: 860px;
+            --workspace-width: 480px;
+        }
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;background:var(--bg-app);color:var(--text-primary);overflow:hidden}
+        button,input,textarea,select{font:inherit;color:inherit}
+        .app-shell{display:flex;height:100vh;background:radial-gradient(circle at top right,rgba(16,163,127,.08),transparent 26%),linear-gradient(180deg,rgba(255,255,255,.02),transparent 22%),var(--bg-main)}
+
+        /* ── AUTH OVERLAY ── */
+        .auth-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--bg-app);background:radial-gradient(circle at top right,rgba(16,163,127,.1),transparent 30%),var(--bg-app)}
+        .auth-overlay.hidden{display:none}
+        .auth-card{width:min(420px,calc(100% - 32px));padding:36px 32px;border-radius:24px;background:rgba(47,47,47,.85);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+        .auth-card h2{font-size:24px;font-weight:600;margin-bottom:6px}
+        .auth-card .auth-sub{font-size:14px;color:var(--text-secondary);margin-bottom:24px;line-height:1.6}
+        .auth-field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+        .auth-field label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600}
+        .auth-field input,.auth-field select{padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.04);font-size:14px;outline:none;transition:border-color .2s}
+        .auth-field input:focus,.auth-field select:focus{border-color:rgba(16,163,127,.4)}
+        .auth-field select{appearance:none;cursor:pointer}
+        .auth-btn{width:100%;padding:14px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:opacity .2s,transform .15s;margin-top:8px}
+        .auth-btn:hover{opacity:.9;transform:translateY(-1px)}
+        .auth-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+        .auth-toggle{text-align:center;margin-top:16px;font-size:13px;color:var(--text-secondary)}
+        .auth-toggle a{color:var(--accent);cursor:pointer;text-decoration:none}
+        .auth-toggle a:hover{text-decoration:underline}
+        .auth-error{padding:10px 14px;border-radius:10px;background:var(--danger);border:1px solid rgba(239,68,68,.22);color:#fca5a5;font-size:13px;margin-bottom:14px;display:none}
+        .auth-error.visible{display:block}
+        .auth-success{padding:10px 14px;border-radius:10px;background:var(--accent-soft);border:1px solid rgba(16,163,127,.22);color:#a7f3d0;font-size:13px;margin-bottom:14px;display:none}
+        .auth-success.visible{display:block}
+        .auth-eyebrow{text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px}
+        .auth-dev-link{text-align:center;margin-top:12px;font-size:12px;color:var(--text-muted)}
+        .auth-dev-link a{color:var(--text-secondary);cursor:pointer;text-decoration:none}
+        .auth-dev-link a:hover{color:var(--accent)}
+
+        /* ── SIDEBAR ── */
+        .sidebar{width:var(--sidebar-width);background:linear-gradient(180deg,#151515,#121212);border-right:1px solid rgba(255,255,255,.05);padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;position:relative;z-index:20;flex-shrink:0;overflow-y:auto}
+        .sidebar-top{display:flex;flex-direction:column;gap:12px}
+        .brand-label,.section-title{text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--text-muted)}
+        .brand-title{margin:8px 0 6px;font-size:18px;font-weight:600}
+        .brand-copy{color:var(--text-secondary);line-height:1.6;font-size:13px}
+        .sidebar-btn{width:100%;border:1px solid transparent;background:transparent;border-radius:14px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s;padding:12px 14px;text-align:left}
+        .sidebar-btn:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.07);transform:translateY(-1px)}
+        .new-chat{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.05);font-weight:600}
+        .shortcut{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;border:1px solid var(--border);background:var(--bg-soft);font-size:12px}
+        .sidebar-section{display:flex;flex-direction:column;gap:8px}
+        .history-list{display:flex;flex-direction:column;gap:4px}
+        .history-item{display:flex;flex-direction:column;gap:4px;position:relative}
+        .history-item.active{background:rgba(16,163,127,.1);border-color:rgba(16,163,127,.2)}
+        .history-title{font-size:13px}.history-meta{font-size:12px;color:var(--text-secondary)}
+        .workspace-card{padding:12px;border-radius:14px;background:linear-gradient(180deg,rgba(16,163,127,.12),rgba(16,163,127,.04));border:1px solid rgba(16,163,127,.18)}
+        .workspace-title{font-size:14px;font-weight:600;margin:0 0 6px}.workspace-copy{color:var(--text-secondary);line-height:1.6;font-size:13px}
+        .sidebar-bottom{border-top:1px solid rgba(255,255,255,.06);padding-top:14px}
+        .user-profile{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;cursor:default}
+        .avatar-small,.avatar-ai{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700}
+        .avatar-small{background:linear-gradient(135deg,#3f3f46,#27272a)}
+        .avatar-ai{background:linear-gradient(135deg,#10a37f,#0b7d61);box-shadow:0 10px 24px rgba(16,163,127,.25)}
+        .user-meta{display:flex;flex-direction:column;flex:1}.user-name{font-size:14px;font-weight:600}.user-role{font-size:12px;color:var(--text-secondary)}
+        .logout-btn{background:none;border:none;color:var(--text-muted);font-size:11px;cursor:pointer;padding:2px 6px;border-radius:6px;transition:color .2s}
+        .logout-btn:hover{color:#fca5a5}
+
+        /* ── CHAT SHELL ── */
+        .chat-shell{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;transition:margin-right .35s ease}
+        .top-bar{padding:18px 26px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0}
+        .top-left{display:flex;align-items:center;gap:12px}
+        .top-title{font-size:16px;font-weight:600}.top-subtitle{font-size:12px;color:var(--text-secondary)}
+        .status-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;border:1px solid var(--border);background:var(--bg-soft);font-size:12px;color:var(--text-secondary)}
+        .status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px rgba(16,163,127,.12)}
+        .main-content{flex:1;min-height:0;padding:0 24px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+        .main-content.active{justify-content:flex-start}
+
+        /* ── HERO ── */
+        .hero-panel{width:100%;max-width:var(--chat-width);display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding-bottom:36px}
+        .hero-eyebrow{text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--accent);font-weight:700}
+        .hero-title{font-size:clamp(34px,5vw,54px);line-height:1.08;font-weight:600}
+        .hero-copy{max-width:680px;font-size:16px;line-height:1.7;color:var(--text-secondary)}
+        .hero-suggestions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+        .suggestion-card{width:100%;padding:16px;text-align:left;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);border-radius:14px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+        .suggestion-card:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.07);transform:translateY(-1px)}
+        .suggestion-title{font-size:14px;font-weight:600;margin:0 0 8px}.suggestion-copy{font-size:13px;line-height:1.55;color:var(--text-secondary)}
+
+        /* ── DRAG-DROP ── */
+        .drop-overlay{display:none;position:absolute;inset:0;z-index:50;background:rgba(16,163,127,.08);border:3px dashed rgba(16,163,127,.4);border-radius:16px;flex-direction:column;align-items:center;justify-content:center;gap:12px;backdrop-filter:blur(6px);pointer-events:none}
+        .drop-overlay.visible{display:flex}
+        .drop-overlay svg{width:48px;height:48px;color:var(--accent);opacity:.7}
+        .drop-overlay span{font-size:16px;color:var(--accent);font-weight:600}
+
+        /* ── MESSAGES ── */
+        .messages-wrapper{width:100%;max-width:var(--chat-width);display:none;flex-direction:column;gap:26px;flex:1;overflow-y:auto;padding:12px 0 180px;scroll-behavior:smooth}
+        .message{display:flex;gap:14px;align-items:flex-start}.message.user{justify-content:flex-end}
+        .bubble{word-break:break-word;line-height:1.7;font-size:15px;white-space:pre-wrap}
+        .message.user .bubble{max-width:min(78%,640px);padding:14px 18px;border-radius:24px;background:var(--bg-panel);border:1px solid rgba(255,255,255,.05);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+        .assistant-content{max-width:min(100%,720px)}
+        .scan-preview{display:flex;flex-direction:column;gap:12px}
+        .scan-preview img{width:min(100%,320px);border-radius:16px;border:1px solid var(--border);box-shadow:var(--shadow)}
+        .scan-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--text-secondary)}
+        .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;border:1px solid var(--border);background:var(--bg-soft);font-size:12px}
+
+        /* ── ANALYSIS CARD ── */
+        .analysis-card{display:flex;flex-direction:column;gap:16px;padding:18px;border-radius:20px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+        .analysis-kicker{text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--accent);font-weight:700}
+        .analysis-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .analysis-title{font-size:17px;font-weight:600;margin:6px 0 0}
+        .analysis-copy{color:var(--text-secondary);line-height:1.6;font-size:14px;margin-top:8px}
+        .confidence-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;font-size:12px;flex-shrink:0;background:var(--accent-soft);border:1px solid rgba(16,163,127,.18);color:#a7f3d0;font-weight:600}
+        .confidence-chip.warning{background:var(--warning);border-color:rgba(245,158,11,.22);color:#fcd34d}
+        .confidence-chip.danger{background:var(--danger);border-color:rgba(239,68,68,.22);color:#fca5a5}
+        .metric-stack{display:flex;flex-direction:column;gap:10px}
+        .metric-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--text-secondary)}
+        .meter-track{height:10px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+        .meter-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#10a37f,#29d0a6);transition:width .6s ease}
+        .meter-fill.warning{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+        .meter-fill.danger{background:linear-gradient(90deg,#ef4444,#f87171)}
+        .detection-list{display:grid;gap:12px}
+        .detection-item{padding:14px;border-radius:16px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04)}
+        .detection-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+        .detection-class{font-size:14px;font-weight:600}.detection-confidence{font-size:12px;color:var(--text-secondary)}
+        .bbox{margin:10px 0 0;font-size:12px;font-family:Consolas,Monaco,"Courier New",monospace;white-space:pre-wrap;color:var(--text-secondary)}
+        .disclaimer{padding:14px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.18);color:#f5deb3;font-size:13px;line-height:1.65}
+
+        .heatmap-preview{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+        .heatmap-preview img{width:min(100%,360px);border-radius:14px;border:1px solid rgba(16,163,127,.2);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+        .heatmap-label{font-size:12px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+
+        .open-workspace-btn{display:inline-flex;align-items:center;gap:8px;margin-top:4px;padding:10px 18px;border-radius:12px;border:1px solid rgba(16,163,127,.25);background:linear-gradient(135deg,rgba(16,163,127,.15),rgba(16,163,127,.05));color:#a7f3d0;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s,transform .15s,box-shadow .2s}
+        .open-workspace-btn:hover{background:linear-gradient(135deg,rgba(16,163,127,.25),rgba(16,163,127,.1));transform:translateY(-1px);box-shadow:0 6px 20px rgba(16,163,127,.2)}
+        .open-workspace-btn svg{width:16px;height:16px}
+
+        .typing-card{display:inline-flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);color:var(--text-secondary);font-size:14px}
+        .typing-dots{display:inline-flex;gap:5px}
+        .typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--text-secondary);animation:pulse 1.2s infinite ease-in-out}
+        .typing-dots span:nth-child(2){animation-delay:.15s}
+        .typing-dots span:nth-child(3){animation-delay:.3s}
+        @keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+        .input-wrapper{width:min(calc(100% - 48px),var(--chat-width))}
+        .input-wrapper.fixed-bottom{position:absolute;left:50%;bottom:24px;transform:translateX(-50%)}
+        .input-container{display:flex;align-items:flex-end;gap:12px;background:rgba(47,47,47,.92);border:1px solid var(--border);border-radius:26px;padding:10px 12px 10px 14px;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+        .icon-btn,.sidebar-toggle{width:40px;height:40px;border-radius:50%;border:1px solid transparent;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);transition:background .2s,border-color .2s,transform .2s;flex-shrink:0}
+        .icon-btn:hover,.sidebar-toggle:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.07);transform:translateY(-1px)}
+        .send-btn{background:var(--accent);color:#fff}
+        .send-btn:disabled{background:rgba(255,255,255,.08);color:var(--text-muted);cursor:not-allowed;transform:none}
+        .icon-btn svg,.sidebar-toggle svg{width:18px;height:18px}
+        .input-box{flex:1;min-height:24px;max-height:180px;resize:none;border:none;outline:none;background:transparent;color:var(--text-primary);line-height:1.55;font-size:15px;padding:8px 0;overflow-y:auto}
+        .input-box::placeholder{color:var(--text-muted)}
+        .composer-caption{text-align:center;margin-top:10px;font-size:12px;color:var(--text-secondary)}
+
+        /* ── WORKSPACE ── */
+        .analysis-workspace{width:0;overflow:hidden;background:linear-gradient(180deg,#1a1a1a,#161616);border-left:1px solid rgba(255,255,255,.05);transition:width .35s ease;display:flex;flex-direction:column;flex-shrink:0}
+        .analysis-workspace.open{width:var(--workspace-width)}
+        .workspace-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0}
+        .workspace-header-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+        .workspace-header-title svg{width:18px;height:18px;color:var(--accent)}
+        .close-workspace{width:32px;height:32px;border-radius:8px;border:1px solid rgba(255,255,255,.06);background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .2s}
+        .close-workspace:hover{background:rgba(255,255,255,.06)}
+        .close-workspace svg{width:14px;height:14px}
+        .workspace-body{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:20px}
+        .scan-selector{display:flex;flex-direction:column;gap:8px}
+        .scan-selector-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:600}
+        .scan-tabs{display:flex;gap:6px;flex-wrap:wrap}
+        .scan-tab{padding:6px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:transparent;color:var(--text-secondary);font-size:12px;cursor:pointer;transition:all .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+        .scan-tab:hover{background:rgba(255,255,255,.04)}
+        .scan-tab.active{background:var(--accent-soft);border-color:rgba(16,163,127,.25);color:#a7f3d0}
+        .ct-viewer-section{display:flex;flex-direction:column;gap:10px}
+        .section-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:600}
+        .ct-viewer-container{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#0a0a0a;border:1px solid rgba(255,255,255,.06)}
+        .ct-viewer-container img{width:100%;display:block}
+        .ct-viewer-container canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+        .viewer-controls{display:flex;gap:8px;flex-wrap:wrap}
+        .viewer-toggle{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:transparent;color:var(--text-secondary);font-size:12px;cursor:pointer;transition:all .2s}
+        .viewer-toggle:hover{background:rgba(255,255,255,.04)}
+        .viewer-toggle.active{background:var(--accent-soft);border-color:rgba(16,163,127,.25);color:#a7f3d0}
+        .viewer-toggle svg{width:14px;height:14px}
+        .workspace-confidence{display:flex;flex-direction:column;gap:12px}
+        .confidence-overview{display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04)}
+        .confidence-ring{width:56px;height:56px;flex-shrink:0;position:relative}
+        .confidence-ring svg{width:56px;height:56px;transform:rotate(-90deg)}
+        .confidence-ring-bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:4}
+        .confidence-ring-fill{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .8s ease}
+        .confidence-ring-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+        .confidence-detail{flex:1}.confidence-detail-label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+        .confidence-detail-value{font-size:15px;font-weight:600;margin-top:2px}.confidence-detail-sub{font-size:12px;color:var(--text-secondary);margin-top:2px}
+        .region-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .region-stat{padding:10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04)}
+        .region-stat-label{font-size:11px;color:var(--text-muted)}.region-stat-value{font-size:16px;font-weight:600;margin-top:4px}
+        .evidence-panel{display:flex;flex-direction:column;gap:10px}
+        .evidence-section{border-radius:12px;border:1px solid rgba(255,255,255,.04);overflow:hidden}
+        .evidence-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,.02);cursor:pointer;border:none;width:100%;text-align:left;color:var(--text-primary);font-size:13px;font-weight:600;transition:background .2s}
+        .evidence-header:hover{background:rgba(255,255,255,.04)}
+        .evidence-header svg{width:14px;height:14px;color:var(--text-muted);transition:transform .2s}
+        .evidence-header.expanded svg{transform:rotate(180deg)}
+        .evidence-body{display:none;padding:10px 14px;font-size:13px;line-height:1.65;color:var(--text-secondary)}
+        .evidence-body.open{display:block}
+        .evidence-item{display:flex;gap:8px;padding:4px 0}
+        .evidence-item::before{content:"\2022";color:var(--accent);font-weight:700;flex-shrink:0}
+        .evidence-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;margin-right:6px}
+        .evidence-badge.detection{background:var(--accent-soft);color:#a7f3d0}
+        .evidence-badge.heatmap{background:rgba(139,92,246,.15);color:#c4b5fd}
+        .evidence-badge.literature{background:rgba(59,130,246,.15);color:#93c5fd}
+
+        .sidebar-toggle,.sidebar-overlay{display:none}
+        @media(max-width:1100px){.hero-suggestions{grid-template-columns:1fr}.analysis-workspace.open{width:380px}}
+        @media(max-width:920px){
+            .sidebar{position:absolute;top:0;left:0;bottom:0;transform:translateX(-100%);transition:transform .25s ease;box-shadow:var(--shadow)}
+            .sidebar.open{transform:translateX(0)}.sidebar-toggle{display:inline-flex}
+            .sidebar-overlay.visible{display:block;position:absolute;inset:0;background:rgba(0,0,0,.52);border:none;z-index:15}
+            .top-bar{padding:16px 18px}.main-content{padding:0 18px 18px}.messages-wrapper{padding-bottom:190px}
+            .analysis-workspace.open{position:absolute;top:0;right:0;bottom:0;z-index:30;width:100%;max-width:420px}
+        }
+        @media(max-width:640px){.status-pill{display:none}.hero-title{font-size:36px}.hero-copy{font-size:15px}.analysis-header,.scan-meta,.detection-head{align-items:flex-start;flex-direction:column}.input-wrapper{width:calc(100% - 18px)}.input-wrapper.fixed-bottom{bottom:14px}}
+    </style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+        <p class="auth-eyebrow">Lung AI Assistant</p>
+        <h2 id="authTitle">Sign in</h2>
+        <p class="auth-sub" id="authSub">Enter your email to receive a verification code.</p>
+        <div class="auth-error" id="authError"></div>
+        <div class="auth-success" id="authSuccess"></div>
+        <div id="authStep1">
+            <div class="auth-field"><label>Channel</label><select id="authChannel"><option value="EMAIL">Email</option><option value="PHONE">Phone</option></select></div>
+            <div class="auth-field" id="emailField"><label>Email</label><input type="email" id="authEmail" placeholder="doctor@hospital.com" autocomplete="email"></div>
+            <div class="auth-field" id="phoneField" style="display:none"><label>Phone</label><input type="tel" id="authPhone" placeholder="+1 555 123 4567" autocomplete="tel"></div>
+            <div class="auth-field" id="nameField" style="display:none"><label>Full Name</label><input type="text" id="authName" placeholder="Dr. Jane Smith" autocomplete="name"></div>
+            <div class="auth-field" id="roleField" style="display:none"><label>Role</label><select id="authRole"><option value="DOCTOR">Doctor</option><option value="PATIENT">Patient</option></select></div>
+            <button class="auth-btn" id="authRequestBtn" type="button">Send Verification Code</button>
+            <div class="auth-toggle"><a id="authModeToggle">New user? Create account</a></div>
+        </div>
+        <div id="authStep2" style="display:none">
+            <div class="auth-field"><label>Verification Code</label><input type="text" id="authOtp" placeholder="123456" maxlength="6" autocomplete="one-time-code" inputmode="numeric"></div>
+            <button class="auth-btn" id="authVerifyBtn" type="button">Verify &amp; Sign In</button>
+            <div class="auth-toggle"><a id="authBackBtn">Use a different email</a></div>
+        </div>
+        <div class="auth-dev-link"><a id="authDevBypass">Skip auth (development only)</a></div>
+    </div>
+</div>
+
+<!-- APP -->
+<div class="app-shell">
+    <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close sidebar"></button>
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div><p class="brand-label">Conversational Radiology</p><h1 class="brand-title">Lung AI Assistant</h1><p class="brand-copy">Chat-first interface with expandable analysis workspace.</p></div>
+            <button class="sidebar-btn new-chat" type="button" id="newAnalysisButton"><span>New Analysis</span><span class="shortcut">Ctrl+N</span></button>
+            <section class="sidebar-section"><p class="section-title">Scans in this session</p><div class="history-list" id="historyList"></div></section>
+            <div class="workspace-card"><p class="workspace-title">Analysis Workspace</p><p class="workspace-copy">Upload a scan and click "Open Analysis Workspace" for bounding boxes, heatmaps, and evidence.</p></div>
+        </div>
+        <div class="sidebar-bottom">
+            <div class="user-profile">
+                <div class="avatar-small" id="userAvatar">DR</div>
+                <div class="user-meta"><span class="user-name" id="userName">Dr. Smith</span><span class="user-role" id="userRoleLabel">Radiology workspace</span></div>
+                <button class="logout-btn" id="logoutBtn" type="button">Logout</button>
+            </div>
+        </div>
+    </nav>
+    <div class="chat-shell" id="chatShell">
+        <header class="top-bar">
+            <div class="top-left">
+                <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Open sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
+                <div><div class="top-title">Lung AI Assistant</div><div class="top-subtitle">AI-assisted lung CT workflow</div></div>
+            </div>
+            <div class="status-pill"><span class="status-dot"></span><span>Detection service ready</span></div>
+        </header>
+        <main class="main-content" id="mainContent">
+            <div class="drop-overlay" id="dropOverlay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Drop CT scan here</span></div>
+            <section class="hero-panel" id="heroPanel">
+                <p class="hero-eyebrow">Medical Imaging Workflow</p>
+                <h2 class="hero-title">Ready when you are.</h2>
+                <p class="hero-copy">Upload a lung CT scan to receive AI analysis with Grad-CAM explainability. Ask follow-up questions and open the analysis workspace for detailed inspection.</p>
+                <div class="hero-suggestions">
+                    <button class="suggestion-card" type="button" data-prompt="Summarize the most recent scan result in plain language."><p class="suggestion-title">Summarize latest scan</p><p class="suggestion-copy">Get a plain-language summary of model findings.</p></button>
+                    <button class="suggestion-card" type="button" data-prompt="Show the confidence and suspicious region details from the latest scan."><p class="suggestion-title">Review confidence</p><p class="suggestion-copy">Inspect confidence scores and detection details.</p></button>
+                    <button class="suggestion-card" type="button" data-prompt="Compare the last two uploaded scans and explain what changed."><p class="suggestion-title">Compare scans</p><p class="suggestion-copy">Upload multiple scans and compare findings.</p></button>
+                </div>
+            </section>
+            <div class="messages-wrapper" id="messagesWrapper"></div>
+            <div class="input-wrapper" id="inputWrapper">
+                <div class="input-container">
+                    <button class="icon-btn" type="button" id="uploadButton" aria-label="Upload scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05 12.25 20.24a6 6 0 1 1-8.49-8.49l9.9-9.9a4.5 4.5 0 0 1 6.36 6.37L9.4 18.83a3 3 0 0 1-4.24-4.24l9.2-9.2"/></svg></button>
+                    <input type="file" id="fileInput" hidden accept="image/*">
+                    <textarea id="messageInput" class="input-box" rows="1" placeholder="Ask about a scan, confidence, or comparison"></textarea>
+                    <button class="icon-btn send-btn" type="button" id="sendButton" aria-label="Send message" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7Z"/></svg></button>
+                </div>
+                <div class="composer-caption">AI-assisted analysis only. Final evaluation must be performed by a qualified medical professional.</div>
+            </div>
+        </main>
+    </div>
+    <aside class="analysis-workspace" id="analysisWorkspace">
+        <div class="workspace-header">
+            <span class="workspace-header-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>Analysis Workspace</span>
+            <button class="close-workspace" id="closeWorkspace" type="button" aria-label="Close workspace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="workspace-body">
+            <div class="scan-selector"><span class="scan-selector-label">Scans in conversation</span><div class="scan-tabs" id="scanTabs"></div></div>
+            <div class="ct-viewer-section">
+                <span class="section-label">CT Viewer</span>
+                <div class="ct-viewer-container" id="ctViewerContainer"><img id="ctViewerImage" src="" alt="CT scan"><canvas id="bboxCanvas"></canvas></div>
+                <div class="viewer-controls">
+                    <button class="viewer-toggle active" id="toggleBbox" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>Bounding Boxes</button>
+                    <button class="viewer-toggle" id="toggleHeatmap" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10"/><path d="M2 12h20"/></svg>Grad-CAM</button>
+                </div>
+            </div>
+            <div class="workspace-confidence"><span class="section-label">Confidence Metrics</span><div class="confidence-overview" id="confidenceOverview"></div><div class="region-stats" id="regionStats"></div></div>
+            <div class="evidence-panel">
+                <span class="section-label">Evidence</span>
+                <div class="evidence-section"><button class="evidence-header expanded" id="evidenceDetection" type="button"><span><span class="evidence-badge detection">Detection</span> Model Output</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button><div class="evidence-body open" id="evidenceDetectionBody"></div></div>
+                <div class="evidence-section"><button class="evidence-header" type="button"><span><span class="evidence-badge heatmap">XAI</span> Explainability</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button><div class="evidence-body"><div class="evidence-item">Grad-CAM heatmap generated from detection regions</div><div class="evidence-item">Heatmap highlights model focus areas during inference</div><div class="evidence-item">Activation strength maps to confidence correlation</div></div></div>
+                <div class="evidence-section"><button class="evidence-header" type="button"><span><span class="evidence-badge literature">Literature</span> Medical Context</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button><div class="evidence-body"><div class="evidence-item">Pulmonary nodules with irregular margins are associated with increased malignancy risk</div><div class="evidence-item">Nodules &gt; 8mm require follow-up per Fleischner Society guidelines</div><div class="evidence-item">Ground-glass opacity may indicate early-stage adenocarcinoma</div><div class="evidence-item">Source: Fleischner Society 2017, Radiology Assistant</div></div></div>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<script>
+/* AUTH */
+var auth={token:localStorage.getItem("lung_ai_token")||null,user:JSON.parse(localStorage.getItem("lung_ai_user")||"null"),challengeId:null,isRegister:false};
+function authH(){var h={};if(auth.token)h["Authorization"]="Bearer "+auth.token;return h}
+function saveAuth(d){auth.token=d.accessToken;auth.user=d.user;localStorage.setItem("lung_ai_token",auth.token);localStorage.setItem("lung_ai_user",JSON.stringify(auth.user))}
+function clearAuth(){auth.token=null;auth.user=null;auth.challengeId=null;localStorage.removeItem("lung_ai_token");localStorage.removeItem("lung_ai_user")}
+var $=function(id){return document.getElementById(id)};
+var authOverlay=$("authOverlay"),authStep1=$("authStep1"),authStep2=$("authStep2"),authError=$("authError"),authSuccess=$("authSuccess");
+function showErr(m){authError.textContent=m;authError.classList.add("visible");authSuccess.classList.remove("visible")}
+function hideErr(){authError.classList.remove("visible")}
+function showOk(m){authSuccess.textContent=m;authSuccess.classList.add("visible");authError.classList.remove("visible")}
+
+$("authChannel").addEventListener("change",function(){var e=this.value==="EMAIL";$("emailField").style.display=e?"":"none";$("phoneField").style.display=e?"none":""});
+$("authModeToggle").addEventListener("click",function(){auth.isRegister=!auth.isRegister;$("nameField").style.display=auth.isRegister?"":"none";$("roleField").style.display=auth.isRegister?"":"none";this.textContent=auth.isRegister?"Already have an account? Sign in":"New user? Create account";$("authTitle").textContent=auth.isRegister?"Create account":"Sign in";$("authSub").textContent=auth.isRegister?"Enter your details to receive a verification code.":"Enter your email to receive a verification code.";hideErr()});
+
+$("authRequestBtn").addEventListener("click",async function(){
+    hideErr();this.disabled=true;
+    var b={channel:$("authChannel").value};
+    if(b.channel==="EMAIL")b.email=$("authEmail").value;else b.phone=$("authPhone").value;
+    if(auth.isRegister){b.name=$("authName").value;b.role=$("authRole").value}
+    try{var r=await fetch("/api/v1/auth/otp/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});var d=await r.json();if(!r.ok){showErr(d.message||"Failed to send OTP.");return}auth.challengeId=d.challengeId;showOk("Code sent to "+d.maskedDestination);authStep1.style.display="none";authStep2.style.display="";$("authOtp").focus()}catch(e){showErr("Network error. Is the server running?")}finally{this.disabled=false}
+});
+
+$("authVerifyBtn").addEventListener("click",async function(){
+    hideErr();this.disabled=true;
+    var b={challengeId:auth.challengeId,channel:$("authChannel").value,otp:$("authOtp").value};
+    if(b.channel==="EMAIL")b.email=$("authEmail").value;else b.phone=$("authPhone").value;
+    try{var r=await fetch("/api/v1/auth/otp/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});var d=await r.json();if(!r.ok){showErr(d.message||"Verification failed.");return}saveAuth(d);enterApp()}catch(e){showErr("Network error.")}finally{this.disabled=false}
+});
+
+$("authBackBtn").addEventListener("click",function(){authStep2.style.display="none";authStep1.style.display="";$("authOtp").value="";hideErr();authSuccess.classList.remove("visible")});
+$("authDevBypass").addEventListener("click",function(){auth.token="DEV_BYPASS";auth.user={id:"dev-user",name:"Dev Doctor",email:"dev@local",phone:null,role:"DOCTOR"};localStorage.setItem("lung_ai_token",auth.token);localStorage.setItem("lung_ai_user",JSON.stringify(auth.user));enterApp()});
+
+function enterApp(){authOverlay.classList.add("hidden");updateProfile()}
+function showAuthScreen(){authOverlay.classList.remove("hidden");authStep1.style.display="";authStep2.style.display="none";$("authOtp").value="";hideErr();authSuccess.classList.remove("visible")}
+function updateProfile(){if(!auth.user)return;var i=(auth.user.name||"U").split(" ").map(function(n){return n[0]}).join("").toUpperCase().substring(0,2);$("userAvatar").textContent=i;$("userName").textContent=auth.user.name||"User";$("userRoleLabel").textContent=(auth.user.role||"").charAt(0)+(auth.user.role||"").slice(1).toLowerCase()+" workspace"}
+$("logoutBtn").addEventListener("click",function(){clearAuth();resetChat();showAuthScreen()});
+if(auth.token&&auth.user)enterApp();else showAuthScreen();
+
+/* DOM */
+var sidebar=$("sidebar"),sidebarOverlay=$("sidebarOverlay"),sidebarToggle=$("sidebarToggle"),historyList=$("historyList"),chatShell=$("chatShell"),mainContent=$("mainContent"),heroPanel=$("heroPanel"),messagesWrapper=$("messagesWrapper"),inputWrapper=$("inputWrapper"),messageInput=$("messageInput"),fileInput=$("fileInput"),dropOverlay=$("dropOverlay"),analysisWorkspace=$("analysisWorkspace"),scanTabs=$("scanTabs"),ctViewerImage=$("ctViewerImage"),bboxCanvas=$("bboxCanvas"),confidenceOverview=$("confidenceOverview"),regionStats=$("regionStats"),evidenceDetectionBody=$("evidenceDetectionBody");
+var state={chatActive:false,workspaceOpen:false,scans:[],activeScanId:null,showBbox:true,showHeatmap:false};
+
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
+function fmtNow(){return new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+function genId(){return"s_"+Date.now()+"_"+Math.random().toString(36).substring(2,8)}
+function getActive(){return state.scans.find(function(s){return s.id===state.activeScanId})||null}
+function risk(c){if(c>=.75)return{l:"High",c:"danger"};if(c>=.5)return{l:"Moderate",c:"warning"};return{l:"Low",c:""}}
+function mc(c){if(c>=.75)return"danger";if(c>=.5)return"warning";return""}
+function detLabel(d){return d.className||d["class"]||"Suspicious region"}
+
+/* SIDEBAR */
+function renderHist(){historyList.innerHTML="";if(!state.scans.length){historyList.innerHTML='<span style="font-size:12px;color:var(--text-muted);padding:4px 14px">No scans yet</span>';return}state.scans.forEach(function(s){var b=document.createElement("button");b.type="button";b.className="sidebar-btn history-item"+(s.id===state.activeScanId?" active":"");var dc=s.result&&s.result.detections?s.result.detections.length:0;var st=s.result?(s.result.prediction||dc+" det."):"Pending";b.innerHTML='<span class="history-title">'+esc(s.fileName)+'</span><span class="history-meta">'+esc(st)+'</span>';b.addEventListener("click",function(){selectScan(s.id)});historyList.appendChild(b)})}
+function closeSB(){sidebar.classList.remove("open");sidebarOverlay.classList.remove("visible")}
+function openSB(){sidebar.classList.add("open");sidebarOverlay.classList.add("visible")}
+
+/* CHAT */
+function actChat(){if(state.chatActive)return;state.chatActive=true;heroPanel.style.display="none";mainContent.classList.add("active");messagesWrapper.style.display="flex";inputWrapper.classList.add("fixed-bottom")}
+function autoR(){messageInput.style.height="auto";messageInput.style.height=Math.min(messageInput.scrollHeight,180)+"px"}
+function updSend(){$("sendButton").disabled=messageInput.value.trim().length===0}
+function scroll(){requestAnimationFrame(function(){messagesWrapper.scrollTop=messagesWrapper.scrollHeight})}
+function mkMsg(r){var n=document.createElement("div");n.className="message "+r;if(r==="assistant")n.innerHTML='<div class="avatar-ai">AI</div><div class="assistant-content"></div>';else n.innerHTML='<div class="bubble"></div>';return n}
+function addText(t,r){actChat();var m=mkMsg(r);var tg=r==="assistant"?m.querySelector(".assistant-content"):m.querySelector(".bubble");if(r==="assistant")tg.innerHTML='<div class="bubble assistant-copy">'+esc(t)+'</div>';else tg.textContent=t;messagesWrapper.appendChild(m);scroll();return m}
+function addHtml(h){actChat();var m=mkMsg("assistant");m.querySelector(".assistant-content").innerHTML=h;messagesWrapper.appendChild(m);scroll();return m}
+function addTyping(l){return addHtml('<div class="typing-card"><span>'+esc(l)+'</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>')}
+function addUpload(f,u){actChat();var m=mkMsg("user");m.querySelector(".bubble").innerHTML='<div class="scan-preview"><div class="scan-meta"><span class="pill">Uploaded scan</span><span>'+esc(fmtNow())+'</span></div><img src="'+u+'" alt="CT scan"><div class="scan-meta"><span>'+esc(f.name)+'</span><span>'+Math.max(1,Math.round(f.size/1024))+' KB</span></div></div>';messagesWrapper.appendChild(m);scroll()}
+
+/* DETECTIONS */
+function renderDets(dets){return dets.map(function(d,i){var c=Number(d.confidence||0);var bb=Array.isArray(d.bbox)?d.bbox.map(function(v){return Math.round(v)}).join(", "):"N/A";return'<div class="detection-item"><div class="detection-head"><span class="detection-class">Detection '+(i+1)+': '+esc(detLabel(d))+'</span><span class="detection-confidence">'+(c*100).toFixed(1)+'%</span></div><div class="meter-track"><div class="meter-fill '+mc(c)+'" style="width:'+Math.max(0,Math.min(c*100,100))+'%"></div></div><p class="bbox">bbox: ['+esc(bb)+']</p></div>'}).join("")}
+
+function renderCard(scan){
+    var d=scan.result,fn=scan.fileName,dets=Array.isArray(d.detections)?d.detections:[],pred=d.prediction||"NO_FINDING",hm=d.heatmap||null;
+    if(!dets.length){addHtml('<div class="analysis-card"><div class="analysis-header"><div><span class="analysis-kicker">Scan analysis</span><h3 class="analysis-title">'+esc(pred)+'</h3><p class="analysis-copy">No suspicious regions detected in '+esc(fn)+'.</p></div><span class="confidence-chip warning">No findings</span></div>'+(hm?'<div class="heatmap-preview"><span class="heatmap-label">Grad-CAM Heatmap</span><img src="'+esc(hm)+'" alt="Heatmap"></div>':'')+'<div class="disclaimer">AI-assisted analysis only. Final evaluation must be performed by a qualified medical professional.</div></div>');return}
+    var top=dets.reduce(function(b,c){return Number(c.confidence||0)>Number(b.confidence||0)?c:b},dets[0]);
+    var tc=Number(top.confidence||0),r=risk(tc);
+    addHtml('<div class="analysis-card"><div class="analysis-header"><div><span class="analysis-kicker">Scan analysis</span><h3 class="analysis-title">'+esc(pred)+' &mdash; '+dets.length+' region'+(dets.length>1?"s":"")+'</h3><p class="analysis-copy">Top: <strong>'+esc(detLabel(top))+'</strong> at '+(tc*100).toFixed(1)+'%. Risk: '+r.l+'.</p></div><span class="confidence-chip '+r.c+'">'+(tc*100).toFixed(1)+'%</span></div><div class="metric-stack"><div class="metric-row"><span>Confidence</span><span>'+(tc*100).toFixed(1)+'%</span></div><div class="meter-track"><div class="meter-fill '+mc(tc)+'" style="width:'+Math.max(0,Math.min(tc*100,100))+'%"></div></div></div><div class="detection-list">'+renderDets(dets)+'</div>'+(hm?'<div class="heatmap-preview"><span class="heatmap-label">Grad-CAM Heatmap</span><img src="'+esc(hm)+'" alt="Heatmap"></div>':'')+'<div class="disclaimer">AI-assisted analysis only. Final evaluation must be performed by a qualified medical professional.</div><button class="open-workspace-btn" type="button" onclick="openWS(\''+scan.id+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>Open Analysis Workspace</button></div>')
+}
+
+/* WORKSPACE */
+function openW(){state.workspaceOpen=true;analysisWorkspace.classList.add("open")}
+function closeW(){state.workspaceOpen=false;analysisWorkspace.classList.remove("open")}
+function openWS(id){selectScan(id);openW()}
+function selectScan(id){state.activeScanId=id;renderHist();renderTabs();renderWS()}
+function renderTabs(){scanTabs.innerHTML="";state.scans.forEach(function(s){var t=document.createElement("button");t.type="button";t.className="scan-tab"+(s.id===state.activeScanId?" active":"");t.textContent=s.fileName;t.addEventListener("click",function(){selectScan(s.id)});scanTabs.appendChild(t)})}
+
+function renderWS(){
+    var s=getActive();if(!s||!s.result)return;
+    ctViewerImage.src=state.showHeatmap&&s.result.heatmap?s.result.heatmap:s.objectUrl;
+    ctViewerImage.onload=function(){drawBB()};
+    var dets=s.result.detections||[];
+    if(!dets.length){confidenceOverview.innerHTML='<span style="font-size:13px;color:var(--text-muted)">No detections</span>';regionStats.innerHTML="";evidenceDetectionBody.innerHTML='<div class="evidence-item">No suspicious regions detected</div>';return}
+    var top=dets.reduce(function(b,c){return Number(c.confidence||0)>Number(b.confidence||0)?c:b},dets[0]);
+    var tc=Number(top.confidence||0),r=risk(tc),circ=2*Math.PI*22,off=circ-(tc*circ);
+    confidenceOverview.innerHTML='<div class="confidence-ring"><svg viewBox="0 0 56 56"><circle class="confidence-ring-bg" cx="28" cy="28" r="22"/><circle class="confidence-ring-fill" cx="28" cy="28" r="22" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg><span class="confidence-ring-value">'+(tc*100).toFixed(0)+'%</span></div><div class="confidence-detail"><div class="confidence-detail-label">Top detection</div><div class="confidence-detail-value">'+esc(detLabel(top))+'</div><div class="confidence-detail-sub">Risk: '+r.l+' &middot; '+dets.length+' region'+(dets.length>1?"s":"")+'</div></div>';
+    var avg=dets.reduce(function(s,d){return s+Number(d.confidence||0)},0)/dets.length;
+    regionStats.innerHTML='<div class="region-stat"><div class="region-stat-label">Regions</div><div class="region-stat-value">'+dets.length+'</div></div><div class="region-stat"><div class="region-stat-label">Avg conf</div><div class="region-stat-value">'+(avg*100).toFixed(1)+'%</div></div><div class="region-stat"><div class="region-stat-label">Top conf</div><div class="region-stat-value">'+(tc*100).toFixed(1)+'%</div></div><div class="region-stat"><div class="region-stat-label">Risk</div><div class="region-stat-value" style="color:'+(r.c==="danger"?"#fca5a5":r.c==="warning"?"#fcd34d":"#a7f3d0")+'">'+r.l+'</div></div>';
+    evidenceDetectionBody.innerHTML=dets.map(function(d,i){var c=Number(d.confidence||0);var bb=Array.isArray(d.bbox)?d.bbox.map(function(v){return Math.round(v)}).join(", "):"N/A";return'<div class="evidence-item">'+esc(detLabel(d))+' '+(c*100).toFixed(1)+'% ['+esc(bb)+']</div>'}).join("")
+}
+
+/* BBOX */
+function drawBB(){
+    var s=getActive(),ctx=bboxCanvas.getContext("2d"),img=ctViewerImage;
+    if(!img.naturalWidth)return;bboxCanvas.width=img.naturalWidth;bboxCanvas.height=img.naturalHeight;
+    ctx.clearRect(0,0,bboxCanvas.width,bboxCanvas.height);
+    if(!state.showBbox||!s||!s.result)return;
+    var dets=s.result.detections||[],cols=["#10a37f","#f59e0b","#ef4444","#8b5cf6","#3b82f6"];
+    dets.forEach(function(d,i){if(!Array.isArray(d.bbox)||d.bbox.length<4)return;var x1=d.bbox[0],y1=d.bbox[1],x2=d.bbox[2],y2=d.bbox[3],w=x2-x1,h=y2-y1,col=cols[i%cols.length],c=Number(d.confidence||0);ctx.strokeStyle=col;ctx.lineWidth=3;ctx.setLineDash([]);ctx.strokeRect(x1,y1,w,h);var cl=Math.min(w,h,20);ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x1,y1+cl);ctx.lineTo(x1,y1);ctx.lineTo(x1+cl,y1);ctx.stroke();ctx.beginPath();ctx.moveTo(x2-cl,y1);ctx.lineTo(x2,y1);ctx.lineTo(x2,y1+cl);ctx.stroke();ctx.beginPath();ctx.moveTo(x1,y2-cl);ctx.lineTo(x1,y2);ctx.lineTo(x1+cl,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x2-cl,y2);ctx.lineTo(x2,y2);ctx.lineTo(x2,y2-cl);ctx.stroke();var lb=detLabel(d)+" "+(c*100).toFixed(0)+"%";ctx.font="bold 14px Segoe UI,sans-serif";var tw=ctx.measureText(lb).width,lh=22,ly=y1-lh-4;if(ly<0)ly=y1+4;ctx.fillStyle=col;ctx.beginPath();rr(ctx,x1,ly,tw+12,lh,6);ctx.fill();ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(lb,x1+6,ly+lh/2)})
+}
+function rr(c,x,y,w,h,r){c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y)}
+
+/* CONVERSATION — SERVER-SIDE CHAT */
+function md(t){/* minimal markdown: **bold** */return t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')}
+function buildLocalReply(q){
+    var p=q.trim().toLowerCase(),s=getActive(),dets=s&&s.result&&Array.isArray(s.result.detections)?s.result.detections:[],pred=s&&s.result?s.result.prediction:"";
+    if(!state.scans.length)return"Upload a lung CT scan using the paperclip or drag-and-drop to get started.";
+    if(p.includes("compare")){
+        if(state.scans.length<2)return"Upload at least two scans to compare.";
+        var s1=state.scans[state.scans.length-2],s2=state.scans[state.scans.length-1],d1=s1.result?s1.result.detections||[]:[],d2=s2.result?s2.result.detections||[]:[];
+        var c1=d1.length?Math.max.apply(null,d1.map(function(d){return Number(d.confidence||0)})):0,c2=d2.length?Math.max.apply(null,d2.map(function(d){return Number(d.confidence||0)})):0;
+        return"Comparison:\n\n"+s1.fileName+": "+(s1.result?s1.result.prediction:"N/A")+", "+d1.length+" det, "+(c1*100).toFixed(1)+"%\n"+s2.fileName+": "+(s2.result?s2.result.prediction:"N/A")+", "+d2.length+" det, "+(c2*100).toFixed(1)+"%\n\n"+(c2>c1?"More recent scan shows higher confidence.":c1>c2?"Earlier scan had higher confidence.":"Similar confidence levels.")+"\n\nUse the workspace scan selector to switch between them."
+    }
+    if(p.includes("heatmap")||p.includes("grad-cam")){if(s&&s.result&&s.result.heatmap){openWS(s.id);return"Opening workspace with Grad-CAM for "+s.fileName+"."}return"Upload a scan first to generate a Grad-CAM heatmap."}
+    if(p.includes("workspace")||p.includes("analysis")){if(state.scans.length>0){var ls=state.scans[state.scans.length-1];if(ls.result){openWS(ls.id);return"Opening workspace for "+ls.fileName+".";}}return"Upload a scan first."}
+    return null; // null = use server API
+}
+
+async function sendMsg(){
+    var t=messageInput.value.trim();if(!t)return;
+    addText(t,"user");messageInput.value="";autoR();updSend();
+
+    // Try local-only responses first (workspace/compare/heatmap commands)
+    var local=buildLocalReply(t);
+    if(local!==null){var l=addTyping("Preparing response");setTimeout(function(){l.remove();addText(local,"assistant")},300);return}
+
+    // Server-side chat explanation
+    var s=getActive(),dets=s&&s.result&&Array.isArray(s.result.detections)?s.result.detections:[],pred=s&&s.result?s.result.prediction:"NO_FINDING",conf=s&&s.result?s.result.confidence:0;
+    var body={question:t,prediction:pred,confidence:conf,detections:dets.map(function(d){return{className:d.className||d["class"]||null,confidence:d.confidence||0,bbox:d.bbox||[]}})};
+    var ld=addTyping("Analyzing your question");
+    try{
+        var res=await fetch("/api/chat/explain",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authH()),body:JSON.stringify(body)});
+        var data=await res.json();ld.remove();
+        if(res.ok&&data.answer){
+            actChat();var m=mkMsg("assistant");m.querySelector(".assistant-content").innerHTML='<div class="bubble assistant-copy">'+md(data.answer)+'</div>';messagesWrapper.appendChild(m);scroll()
+        }else{
+            addText(data.message||"Sorry, I couldn't process that request.","assistant")
+        }
+    }catch(e){ld.remove();addText("Network error. Please check network and try again.","assistant")}
+}
+
+/* UPLOAD / API */
+async function handleFile(file){
+    if(!file||!file.type.startsWith("image/"))return;
+    var url=URL.createObjectURL(file),scan={id:genId(),fileName:file.name,objectUrl:url,result:null};
+    state.scans.push(scan);state.activeScanId=scan.id;renderHist();renderTabs();addUpload(file,url);
+    var ld=addTyping("Running detection model");var fd=new FormData();fd.append("file",file);
+    try{
+        var h=authH();var res=await fetch("/api/predict",{method:"POST",headers:h,body:fd});var raw=await res.text();
+        if(!res.ok){var em="Prediction failed.";try{em=JSON.parse(raw).message||em}catch(e){}if(res.status===401||res.status===403){clearAuth();showAuthScreen()}throw new Error(em)}
+        var data=raw?JSON.parse(raw):{};scan.result=data;ld.remove();renderCard(scan);renderHist();renderTabs();if(state.workspaceOpen)renderWS()
+    }catch(e){ld.remove();addHtml('<div class="analysis-card"><div class="analysis-header"><div><span class="analysis-kicker">Error</span><h3 class="analysis-title">Analysis failed</h3><p class="analysis-copy">'+esc(e.message)+'</p></div><span class="confidence-chip warning">Failed</span></div></div>')}
+}
+function handleUpload(){var f=fileInput.files[0];if(f)handleFile(f);fileInput.value=""}
+function resetChat(){state.chatActive=false;state.scans.forEach(function(s){URL.revokeObjectURL(s.objectUrl)});state.scans=[];state.activeScanId=null;closeW();messagesWrapper.innerHTML="";heroPanel.style.display="flex";mainContent.classList.remove("active");messagesWrapper.style.display="none";inputWrapper.classList.remove("fixed-bottom");messageInput.value="";autoR();updSend();closeSB();renderHist();renderTabs()}
+
+/* DRAG & DROP */
+var dc=0;
+chatShell.addEventListener("dragenter",function(e){e.preventDefault();dc++;if(dc===1)dropOverlay.classList.add("visible")});
+chatShell.addEventListener("dragleave",function(e){e.preventDefault();dc--;if(dc<=0){dc=0;dropOverlay.classList.remove("visible")}});
+chatShell.addEventListener("dragover",function(e){e.preventDefault()});
+chatShell.addEventListener("drop",function(e){e.preventDefault();dc=0;dropOverlay.classList.remove("visible");if(e.dataTransfer.files.length>0)handleFile(e.dataTransfer.files[0])});
+
+/* EVIDENCE TOGGLES */
+document.querySelectorAll(".evidence-header").forEach(function(h){h.addEventListener("click",function(){var b=h.nextElementSibling;var o=b.classList.contains("open");b.classList.toggle("open");h.classList.toggle("expanded",!o)})});
+
+/* EVENTS */
+sidebarToggle.addEventListener("click",function(){sidebar.classList.contains("open")?closeSB():openSB()});
+sidebarOverlay.addEventListener("click",closeSB);
+$("newAnalysisButton").addEventListener("click",resetChat);
+$("uploadButton").addEventListener("click",function(){fileInput.click()});
+$("sendButton").addEventListener("click",sendMsg);
+fileInput.addEventListener("change",handleUpload);
+$("closeWorkspace").addEventListener("click",closeW);
+$("toggleBbox").addEventListener("click",function(){state.showBbox=!state.showBbox;this.classList.toggle("active",state.showBbox);drawBB()});
+$("toggleHeatmap").addEventListener("click",function(){state.showHeatmap=!state.showHeatmap;this.classList.toggle("active",state.showHeatmap);renderWS()});
+messageInput.addEventListener("input",function(){autoR();updSend()});
+messageInput.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg()}});
+document.querySelectorAll("[data-prompt]").forEach(function(c){c.addEventListener("click",function(){messageInput.value=c.dataset.prompt||"";autoR();updSend();messageInput.focus()})});
+document.addEventListener("keydown",function(e){if(e.ctrlKey&&e.key.toLowerCase()==="n"){e.preventDefault();resetChat()}});
+
+renderHist();renderTabs();autoR();updSend();
+</script>
+</body>
+</html>

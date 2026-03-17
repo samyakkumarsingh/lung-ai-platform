@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Feb 09 11:42:49 IST 2026
+tomcat-embed-websocket-10.1.18-sources.jar>central=
+tomcat-embed-websocket-10.1.18.jar>central=
+tomcat-embed-websocket-10.1.18.pom>central=

@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Feb 09 11:42:46 IST 2026
+spring-boot-starter-tomcat-3.2.2-sources.jar>central=
+spring-boot-starter-tomcat-3.2.2.jar>central=
+spring-boot-starter-tomcat-3.2.2.pom>central=

@@ -1,0 +1,4 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Feb 09 11:36:59 IST 2026
+@default-central-https\://repo.maven.apache.org/maven2/.lastUpdated=1770617219782
+https\://repo.maven.apache.org/maven2/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter\:jar\:sources\:4.0.2 from/to central (https\://repo.maven.apache.org/maven2)\: repo.maven.apache.org

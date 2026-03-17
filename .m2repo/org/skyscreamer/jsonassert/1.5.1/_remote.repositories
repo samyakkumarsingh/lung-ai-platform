@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Feb 09 11:43:40 IST 2026
+jsonassert-1.5.1-sources.jar>central=
+jsonassert-1.5.1.jar>central=
+jsonassert-1.5.1.pom>central=

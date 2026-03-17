@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Sun Oct 05 21:46:55 IST 2025
+kafka-clients-3.6.2.jar>central=
+kafka-clients-3.6.2-test.jar>central=
+kafka-clients-3.6.2.pom>central=

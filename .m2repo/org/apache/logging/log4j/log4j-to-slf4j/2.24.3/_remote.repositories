@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Tue Sep 16 09:50:49 IST 2025
+log4j-to-slf4j-2.24.3-sources.jar>central=
+log4j-to-slf4j-2.24.3.jar>central=
+log4j-to-slf4j-2.24.3.pom>central=
